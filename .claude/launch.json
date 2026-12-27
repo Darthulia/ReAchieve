@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "pwsh",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$d = Join-Path $env:TEMP 'reachieve-preview'; $env:HTTPS_PROXY = 'http://127.0.0.1:9'; $env:NO_PROXY = 'api.nuget.org,localhost'; dotnet watch --non-interactive --project src/ReAchieve.Web -- \"--DataRoot=$d\" \"--KeyRingPath=$d/keys\" '--Steam:ApiKey=' '--Steam:SteamId=' '--Web:ListenUrl=http://localhost:5081'"
+      ],
+      "port": 5081
+    }
+  ]
+}

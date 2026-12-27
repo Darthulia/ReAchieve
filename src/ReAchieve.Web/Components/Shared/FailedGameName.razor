@@ -1,0 +1,20 @@
+@* A failed game. Only a saved one has a detail page to link to. *@
+@if (IsSaved)
+{
+    <a href="@GameLinks.Detail(AppId)">@Name</a>
+}
+else
+{
+    @Name
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int AppId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public bool IsSaved { get; set; }
+}

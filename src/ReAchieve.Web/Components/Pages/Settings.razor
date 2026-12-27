@@ -1,0 +1,42 @@
+@page "/settings"
+@using ReAchieve.Web.Components.SettingsSections
+
+<PageTitle>Settings</PageTitle>
+
+<h1 class="h3 mb-3">Settings</h1>
+
+<div class="d-flex gap-4 align-items-start">
+    <nav class="nav nav-pills flex-column flex-shrink-0 col-2 border-end pe-3" aria-label="Settings categories">
+        @foreach (var category in Categories)
+        {
+            <button type="button" class="nav-link text-start @(_category == category ? "active" : null)"
+                    @onclick="() => _category = category">@category</button>
+        }
+    </nav>
+
+    <div class="flex-grow-1 settings-content">
+        <div hidden="@(_category != "Account")">
+            <h2 class="h4">Account</h2>
+            <div class="settings-actions">
+                <button type="button" class="btn btn-primary" @onclick="() => _apiKey.Open()">Change API key</button>
+                <button type="button" class="btn btn-primary" @onclick="() => _profiles.Open()">Add profile</button>
+            </div>
+            <ApiKeySection @ref="_apiKey" />
+            <ProfilesSection @ref="_profiles" />
+        </div>
+
+        <NumericSettingsSection Category="@_category" />
+
+        <div hidden="@(_category != "Backup")">
+            <BackupSection />
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Categories = ["Account", "Appearance", "Refresh", "Rarity", "Advanced", "Backup"];
+
+    private string _category = "Account";
+    private ApiKeySection _apiKey = default!;
+    private ProfilesSection _profiles = default!;
+}

@@ -1,0 +1,86 @@
+<article class="card game-card h-100 @(IsCompleted ? "game-card--completed" : null)">
+    @if (DetailUrl is null)
+    {
+        <GameHeaderImage AppId="AppId" CssClass="card-img-top game-card__image" />
+    }
+    else
+    {
+        @* The name below is the link for keyboard and screen reader users. *@
+        <a href="@DetailUrl" tabindex="-1" aria-hidden="true">
+            <GameHeaderImage AppId="AppId" CssClass="card-img-top game-card__image d-block" />
+        </a>
+    }
+    <div class="card-body d-flex flex-column gap-2">
+        <h2 class="h6 card-title mb-0">
+            @if (DetailUrl is null)
+            {
+                @Name
+            }
+            else
+            {
+                <a href="@DetailUrl">@Name</a>
+            }
+        </h2>
+        <ProgressBar Unlocked="Unlocked" Total="Total" />
+        @if (RecentPlaytimeMinutes is { } recent)
+        {
+            <div class="small">Last two weeks: @PlaytimeFormat.Label(recent)</div>
+        }
+        <div class="small text-body-secondary">Total playtime: @PlaytimeFormat.Label(PlaytimeMinutes)</div>
+        <LostCompletionMarker Since="LostCompletionSince" />
+        @if (OnIgnore.HasDelegate)
+        {
+            <button type="button" class="btn btn-outline-secondary btn-sm align-self-start mt-auto"
+                    aria-label="Ignore @Name in Next to get" @onclick="OnIgnore">Ignore</button>
+        }
+    </div>
+    @if (IsCompleted)
+    {
+        <span class="game-card__sash">100%<span class="visually-hidden"> completed</span></span>
+        <svg class="game-card__ribbon" viewBox="0 0 44 66" role="img" aria-label="100% completed">
+            <path class="game-card__ribbon-banner" d="M4 4H40V44L22 64L4 44Z" />
+            <path class="game-card__ribbon-rod" d="M1 2H43V11H1Z" />
+            <path class="game-card__ribbon-star" d="M22 19l3.8 7.8 8.6 1.2-6.2 6.1 1.5 8.5-7.7-4-7.7 4 1.5-8.5-6.2-6.1 8.6-1.2Z" />
+        </svg>
+    }
+</article>
+
+@code {
+    /// <summary>Steam app id. Only used for the header image.</summary>
+    [Parameter, EditorRequired]
+    public int AppId { get; set; }
+
+    /// <summary>The game's name as Steam reports it.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Unlocked achievements (passed on to <see cref="ProgressBar"/>).</summary>
+    [Parameter, EditorRequired]
+    public int Unlocked { get; set; }
+
+    /// <summary>Total achievements; zero for a game without achievements.</summary>
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    /// <summary>Total playtime.</summary>
+    [Parameter, EditorRequired]
+    public int PlaytimeMinutes { get; set; }
+
+    /// <summary>Playtime in the last two weeks; null leaves it out.</summary>
+    [Parameter]
+    public int? RecentPlaytimeMinutes { get; set; }
+
+    /// <summary>When the lost-completion marker was set (UTC); null shows no marker.</summary>
+    [Parameter]
+    public DateTime? LostCompletionSince { get; set; }
+
+    /// <summary>Where the name links to (the game detail page, #32). Null renders the name without a link.</summary>
+    [Parameter]
+    public string? DetailUrl { get; set; }
+
+    /// <summary>Runs when the Ignore button is pressed. Without a handler the card has no button.</summary>
+    [Parameter]
+    public EventCallback OnIgnore { get; set; }
+
+    private bool IsCompleted => Total > 0 && Unlocked >= Total;
+}

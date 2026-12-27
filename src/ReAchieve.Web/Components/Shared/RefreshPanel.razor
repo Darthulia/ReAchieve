@@ -1,0 +1,78 @@
+@* The refresh buttons with live progress (SPEC 5.3, 5.7). Parameters only; the caller decides what a click does. *@
+<section class="refresh-panel" aria-labelledby="refresh-heading">
+    <h2 class="h5" id="refresh-heading">Refresh</h2>
+    <div class="refresh-panel__actions">
+        <button type="button" class="btn btn-primary" disabled="@(!CanStart)" @onclick="OnHardRefresh">Hard refresh</button>
+        <button type="button" class="btn btn-outline-primary" disabled="@(!CanStart)" @onclick="OnSoftRefresh">Soft refresh</button>
+        <span class="refresh-panel__last">Last full check: @LastFullCheckText</span>
+    </div>
+    <p class="refresh-panel__hint">
+        A hard refresh checks every game. A soft refresh checks only incomplete games whose playtime has changed since they were last checked, so it cannot detect lost completion or unlocks that happen without play time. The daily hard refresh covers that.
+    </p>
+
+    @if (ProgressText is not null)
+    {
+        <div class="refresh-panel__progress" role="status">
+            <div>@ProgressText</div>
+            <progress class="achievement-progress__meter" max="@Math.Max(Total, 1)"
+                      value="@(Total == 0 ? null : (int?)Done)" aria-label="Refresh progress"></progress>
+            @if (CurrentGame is not null)
+            {
+                <div class="refresh-panel__current">@CurrentGame</div>
+            }
+        </div>
+    }
+
+    @if (Message is not null)
+    {
+        <div class="alert alert-warning mb-0" role="alert">@Message</div>
+    }
+
+    @if (ResultText is not null)
+    {
+        <div class="alert @(ResultIsError ? "alert-danger" : "alert-secondary") mb-0" role="status">
+            @ResultText <a class="alert-link" href="refresh-history">Refresh history</a>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>False disables both buttons.</summary>
+    [Parameter, EditorRequired]
+    public bool CanStart { get; set; }
+
+    /// <summary>"never", or when the last successful hard refresh ended.</summary>
+    [Parameter, EditorRequired]
+    public string LastFullCheckText { get; set; } = string.Empty;
+
+    /// <summary>One line about the running refresh; null hides the progress.</summary>
+    [Parameter]
+    public string? ProgressText { get; set; }
+
+    [Parameter]
+    public int Done { get; set; }
+
+    /// <summary>Games to check; zero shows an open-ended bar.</summary>
+    [Parameter]
+    public int Total { get; set; }
+
+    [Parameter]
+    public string? CurrentGame { get; set; }
+
+    /// <summary>Why a click did nothing, such as a refusal; null hides it.</summary>
+    [Parameter]
+    public string? Message { get; set; }
+
+    /// <summary>The result of the last finished refresh; null hides it.</summary>
+    [Parameter]
+    public string? ResultText { get; set; }
+
+    [Parameter]
+    public bool ResultIsError { get; set; }
+
+    [Parameter]
+    public EventCallback OnHardRefresh { get; set; }
+
+    [Parameter]
+    public EventCallback OnSoftRefresh { get; set; }
+}

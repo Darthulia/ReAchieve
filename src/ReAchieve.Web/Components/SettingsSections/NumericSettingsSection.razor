@@ -1,0 +1,140 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using ReAchieve.Core.Settings
+@inject SettingsViewModel ViewModel
+@inject PageLayoutViewModel Layout
+
+@if (ViewModel.Form is { } form)
+{
+    <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="settings">
+        <section class="settings-section" hidden="@(Category != "Appearance")">
+            <h2 class="h4">Appearance</h2>
+            <div class="settings-grid">
+                <label>Page width (% of window, 50 to 100)
+                    <InputNumber class="form-control" @bind-Value="form.PageWidthPercent" />
+                </label>
+                <label>Games per row (3 to 8)
+                    <InputNumber class="form-control" @bind-Value="form.GamesPerRow" />
+                </label>
+                <label>Notifications in the bell (1 to 20)
+                    <InputNumber class="form-control" @bind-Value="form.NotificationPopoverCount" />
+                </label>
+                <label>Completed game mark
+                    <InputSelect class="form-select" @bind-Value="form.CompletedMark">
+                        <option value="@CompletedMarkStyle.Sash">Corner sash</option>
+                        <option value="@CompletedMarkStyle.Ribbon">Hanging ribbon</option>
+                    </InputSelect>
+                </label>
+                <label>Hanging ribbon size (@form.CompletedRibbonSizePercent%)
+                    <input type="range" class="form-range" min="50" max="200" step="5"
+                           @bind="form.CompletedRibbonSizePercent" @bind:event="oninput" />
+                </label>
+                <label>Completed game glow colour
+                    <input type="color" class="form-control form-control-color" @bind="form.CompletedGlowColor" />
+                </label>
+            </div>
+        </section>
+
+        <section class="settings-section" hidden="@(Category != "Refresh")">
+            <h2 class="h4">Refresh</h2>
+            <div class="settings-grid">
+                <label class="settings-grid__check">
+                    <InputCheckbox class="form-check-input" @bind-Value="form.DailyRefreshEnabled" />
+                    Daily refresh on
+                </label>
+                <label>Daily refresh not before
+                    <InputDate class="form-control" Type="InputDateType.Time" @bind-Value="form.DailyEarliestTime" />
+                </label>
+            </div>
+        </section>
+
+        <section class="settings-section" hidden="@(Category != "Rarity")">
+            <h2 class="h4">Rarity</h2>
+            <p class="text-body-secondary small">
+                An achievement belongs to the lowest tier whose percentage is above its global percentage. Save to apply.
+            </p>
+            @foreach (var tier in ViewModel.Tiers)
+            {
+                <div class="rarity-tier" @key="tier">
+                    <label>Name
+                        <InputText class="form-control" @bind-Value="tier.Name" />
+                    </label>
+                    <label>Under (%)
+                        <InputNumber class="form-control" step="any" @bind-Value="tier.Under" />
+                    </label>
+                    <label>Colour
+                        <input type="color" class="form-control form-control-color" @bind="tier.Color" />
+                    </label>
+                    <button type="button" class="btn btn-outline-danger" @onclick="() => ViewModel.Tiers.Remove(tier)">
+                        Remove
+                    </button>
+                </div>
+            }
+            <p class="text-body-secondary small mb-2">Everything else counts as Common and has no colour.</p>
+            <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Tiers.Count >= RarityTiers.Maximum)"
+                    @onclick="ViewModel.AddTier">Add tier</button>
+        </section>
+
+        <section class="settings-section" hidden="@(Category != "Advanced")">
+            <h2 class="h4">Advanced</h2>
+            <div class="settings-grid">
+                <label>Parallel requests
+                    <InputNumber class="form-control" @bind-Value="form.Concurrency" />
+                </label>
+                <label>Delay between batches (ms)
+                    <InputNumber class="form-control" @bind-Value="form.BatchDelayMilliseconds" />
+                </label>
+                <label>Attempts per request
+                    <InputNumber class="form-control" @bind-Value="form.MaxAttempts" />
+                </label>
+                <label>Backoff base (ms)
+                    <InputNumber class="form-control" @bind-Value="form.BackoffBaseMilliseconds" />
+                </label>
+                <label>Sanity threshold (% of known games)
+                    <InputNumber class="form-control" @bind-Value="form.SanityThresholdPercent" />
+                </label>
+            </div>
+        </section>
+
+        @* Next to the buttons, so that the result of a save is seen. *@
+        <ValidationSummary />
+        @if (ViewModel.Errors.Count > 0)
+        {
+            <div class="alert alert-danger" role="alert">
+                <ul class="mb-0">
+                    @foreach (var error in ViewModel.Errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+        @if (ViewModel.Message is not null)
+        {
+            <div class="alert alert-success alert-fades" role="status">@ViewModel.Message</div>
+        }
+
+        <div class="settings-actions" hidden="@(Category is "Account" or "Backup")">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="ResetAsync">Reset to defaults</button>
+        </div>
+    </EditForm>
+}
+@code {
+    /// <summary>The category the sidebar shows. The others are hidden, not removed, so typed values stay.</summary>
+    [Parameter, EditorRequired]
+    public string Category { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+
+    private async Task SaveAsync()
+    {
+        await ViewModel.SaveAsync();
+        await Layout.LoadAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        await ViewModel.ResetAsync();
+        await Layout.LoadAsync();
+    }
+}

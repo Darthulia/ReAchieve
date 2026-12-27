@@ -1,0 +1,50 @@
+# .NET / Visual Studio output
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.log
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+TestResults/
+[Tt]est[Rr]esult*/
+*.trx
+coverage*/
+*.nupkg
+.idea/
+*.DotSettings.user
+.dotnet/
+
+# Secrets and local configuration (never commit)
+secrets.json
+.env
+.env.*
+appsettings.*.local.json
+*.pfx
+
+# Local databases (SQLite)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local data root (database, logs, backups) and Data Protection key ring
+/data/
+/Data/
+/.data/
+**/DataProtection-Keys/
+**/DataProtectionKeys/
+*.xml.key
+key-*.xml
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Published exe
+/publish/

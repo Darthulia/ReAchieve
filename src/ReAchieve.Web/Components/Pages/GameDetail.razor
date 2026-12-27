@@ -1,0 +1,206 @@
+@page "/games/{AppId:int}"
+@inject GameDetailViewModel ViewModel
+
+<PageTitle>@(ViewModel.Game?.Name ?? "Game")</PageTitle>
+
+<p><a href="games">Back to games</a></p>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.Game is not { } game)
+    {
+        <h1 class="h3 mb-3">Game not found</h1>
+        <p class="text-body-secondary">This game is not saved for the selected profile.</p>
+    }
+    else
+    {
+        <section class="game-summary" aria-labelledby="game-heading">
+            <GameHeaderImage AppId="game.AppId" CssClass="game-summary__image" />
+            <div class="game-summary__body">
+                <h1 class="h3 mb-0" id="game-heading">@game.Name</h1>
+                <ProgressBar Unlocked="game.UnlockedAchievements" Total="game.TotalAchievements" />
+                <div><LostCompletionMarker Since="game.LostCompletionSince" /></div>
+                @if (game.LostCompletionSince is { } since)
+                {
+                    <div>
+                        Lost completion since @LocalTime.Show(since).
+                        @(game.LostCompletionByHand ? "Marked by hand." : ViewModel.LossText)
+                    </div>
+                }
+                <div>Total playtime: @PlaytimeFormat.Label(game.PlaytimeMinutes)</div>
+                <div class="game-summary__checked">Last checked: @(LocalTime.ShowOrNull(game.LastCheckedAt) ?? "never")</div>
+                <div>
+                    <button type="button" class="btn btn-primary" disabled="@ViewModel.IsRefreshing"
+                            @onclick="ViewModel.RefreshAsync">
+                        @(ViewModel.IsRefreshing ? "Refreshing..." : "Refresh this game")
+                    </button>
+                    @if (ViewModel.CanMarkLost)
+                    {
+                        <button type="button" class="btn btn-outline-secondary ms-2"
+                                title="For a loss the app did not see, for example one before it first saw this game"
+                                @onclick="ViewModel.MarkLostAsync">Mark as lost completion</button>
+                    }
+                    else if (ViewModel.CanUnmarkLost)
+                    {
+                        <button type="button" class="btn btn-outline-secondary ms-2"
+                                @onclick="ViewModel.UnmarkLostAsync">Remove the mark</button>
+                    }
+                    @if (ViewModel.CanIgnore)
+                    {
+                        <button type="button" class="btn btn-outline-secondary ms-2"
+                                title="Only the Next to get page is affected"
+                                @onclick="ViewModel.ToggleIgnoredAsync">
+                            @(game.IgnoredInNextToGet ? "Show in Next to get again" : "Ignore in Next to get")
+                        </button>
+                    }
+                </div>
+                @if (ViewModel.Message is not null)
+                {
+                    <div class="alert @(ViewModel.MessageIsError ? "alert-danger" : "alert-secondary") mb-0"
+                         role="status">@ViewModel.Message</div>
+                }
+            </div>
+        </section>
+
+        @if (ViewModel.Achievements.Count == 0)
+        {
+            <p class="text-body-secondary">This game has no achievements.</p>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-lg-3 g-3 my-1">
+                <div class="col">
+                    <section class="card h-100 game-panel"><div class="card-body">
+                        <h2 class="h6">Completion history</h2>
+                        <CompletionHistory Snapshots="ViewModel.History" />
+                    </div></section>
+                </div>
+                <div class="col">
+                    <section class="card h-100 game-panel"><div class="card-body">
+                        @* The counts share the heading line, so that this list starts level with the one beside it. *@
+                        <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 border-bottom pb-2 mb-2">
+                            <h2 class="h6 mb-0">Your rarest</h2>
+                            <div class="d-flex gap-3 small">
+                                @foreach (var band in ViewModel.Tiers)
+                                {
+                                    <span class="@RarityStyle.RowClass(band)" style="@RarityStyle.RowStyle(band)">
+                                        <span class="rarity-cell__name">@RarityStyle.Label(band)</span>@ViewModel.UnlockedIn(band)
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                        @if (ViewModel.Rarest.Count > 0)
+                        {
+                            <ul class="list-unstyled small mb-0">
+                                @foreach (var rare in ViewModel.Rarest)
+                                {
+                                    <li class="@RarityStyle.RowClass(ViewModel.BandOf(rare))" style="@(RarityStyle.RowStyle(ViewModel.BandOf(rare)) + ViewModel.FadeStyle(rare))">
+                                        <div class="rare-line d-flex justify-content-between gap-2">
+                                            <span class="text-truncate">@AchievementText.Title(rare.Hidden, true, rare.DisplayName, rare.ApiName)</span>
+                                            <span class="text-nowrap">@AchievementText.GlobalPercentText(rare.GlobalPercent)</span>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div></section>
+                </div>
+                <div class="col">
+                    <section class="card h-100 game-panel"><div class="card-body">
+                        <h2 class="h6 border-bottom pb-2 mb-2">Easiest remaining</h2>
+                        @if (ViewModel.EasiestRemaining.Count == 0)
+                        {
+                            <p class="text-body-secondary mb-0">Nothing left.</p>
+                        }
+                        <ul class="list-unstyled small mb-0">
+                            @foreach (var left in ViewModel.EasiestRemaining)
+                            {
+                                <li class="d-flex justify-content-between gap-2">
+                                    <span class="text-truncate">@AchievementText.Title(left.Hidden, false, left.DisplayName, left.ApiName)</span>
+                                    <span class="text-nowrap">@AchievementText.GlobalPercentText(left.GlobalPercent)</span>
+                                </li>
+                            }
+                        </ul>
+                    </div></section>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-3 mt-3 mb-2">
+                <h2 class="h5 mb-0 me-auto">All achievements</h2>
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="hide-completed" @bind="ViewModel.HideCompleted" />
+                    <label class="form-check-label" for="hide-completed">Hide completed</label>
+                </div>
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="hide-incomplete" @bind="ViewModel.HideIncomplete" />
+                    <label class="form-check-label" for="hide-incomplete">Hide incomplete</label>
+                </div>
+                <select class="form-select w-auto" aria-label="Sort by" @bind="ViewModel.Sort">
+                    <option value="@AchievementSort.Rarity">Rarity</option>
+                    <option value="@AchievementSort.UnlockDate">Unlock date</option>
+                    <option value="@AchievementSort.Name">Name</option>
+                </select>
+                <button type="button" class="btn btn-outline-secondary" title="Turn the order around"
+                        @onclick="() => ViewModel.SortReversed = !ViewModel.SortReversed">
+                    &#8645; @ViewModel.SortDirectionText
+                </button>
+                <input type="search" class="form-control w-auto" placeholder="Search..." aria-label="Search achievements"
+                       @bind="ViewModel.Search" @bind:event="oninput" />
+            </div>
+            @if (ViewModel.VisibleAchievements is { Count: 0 })
+            {
+                <p class="text-body-secondary">No achievement matches.</p>
+            }
+            <div class="game-panel game-panel--list" hidden="@(ViewModel.VisibleAchievements.Count == 0)">
+                @foreach (var item in ViewModel.VisibleAchievements)
+                {
+                    var achievement = item.Achievement;
+                    <AchievementRow @key="achievement.ApiName" ApiName="@achievement.ApiName"
+                                    Tier="ViewModel.BandOf(achievement)"
+                                    DisplayName="@achievement.DisplayName" Description="@achievement.Description"
+                                    Hidden="achievement.Hidden" Unlocked="achievement.Unlocked"
+                                    UnlockedAt="achievement.UnlockedAt" IconUrl="@achievement.IconUrl"
+                                    IconGrayUrl="@achievement.IconGrayUrl" GlobalPercent="achievement.GlobalPercent"
+                                    IsNew="item.IsNewSinceLoss" />
+                }
+            </div>
+        }
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    private int _loadedAppId;
+    private int _dataAppId;
+
+    /// <summary>From the address.</summary>
+    [Parameter]
+    public int AppId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AppId != _loadedAppId || !ViewModel.IsLoaded)
+        {
+            _loadedAppId = AppId;
+            await ViewModel.LoadAsync(AppId);
+        }
+    }
+
+    // Not during prerendering: only the live page waits for Steam.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_dataAppId != AppId && ViewModel.Game?.AppId == AppId)
+        {
+            _dataAppId = AppId;
+            await ViewModel.LoadDisplayDataAsync();
+            StateHasChanged();
+        }
+    }
+}

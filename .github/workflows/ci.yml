@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  # Runs after each merge. Pull requests are not blocked on it; agents test locally before merging.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Verifies main after each merge.
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect solution
+        id: detect
+        shell: bash
+        run: |
+          # A merge that only changes Markdown has nothing to build or test.
+          if [ "${{ github.event_name }}" = "push" ] && ! git diff --name-only HEAD^1 HEAD | grep -qv '\.md$'; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Only Markdown changed; build and test are skipped."
+            exit 0
+          fi
+
+          sln=$(git ls-files '*.sln' '*.slnx' | head -n 1)
+          if [ -z "$sln" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No solution file in the repository yet; build and test are skipped."
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "sln=$sln" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup .NET
+        if: steps.detect.outputs.found == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        if: steps.detect.outputs.found == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        if: steps.detect.outputs.found == 'true'
+        run: dotnet restore "${{ steps.detect.outputs.sln }}"
+
+      # Fails on vulnerable or deprecated NuGet packages (direct and transitive). The check uses
+      # NuGet's own data; if NuGet cannot be reached the SDK reports no findings, so this step
+      # never fails just because the network is down. The two phrases are the SDK's own wording.
+      - name: Check packages for vulnerabilities and deprecation
+        if: steps.detect.outputs.found == 'true'
+        shell: bash
+        run: |
+          sln="${{ steps.detect.outputs.sln }}"
+          dotnet list "$sln" package --vulnerable --include-transitive > audit-vulnerable.txt 2>&1 || true
+          dotnet list "$sln" package --deprecated > audit-deprecated.txt 2>&1 || true
+          cat audit-vulnerable.txt audit-deprecated.txt
+          if grep -q "has the following vulnerable packages" audit-vulnerable.txt; then
+            echo "::error::Vulnerable NuGet packages found; see the output above."
+            exit 1
+          fi
+          if grep -q "has the following deprecated packages" audit-deprecated.txt; then
+            echo "::error::Deprecated NuGet packages found; see the output above."
+            exit 1
+          fi
+
+      - name: Build
+        if: steps.detect.outputs.found == 'true'
+        run: dotnet build "${{ steps.detect.outputs.sln }}" --configuration Release --no-restore
+
+      - name: Test
+        if: steps.detect.outputs.found == 'true'
+        run: dotnet test "${{ steps.detect.outputs.sln }}" --configuration Release --no-build --verbosity normal

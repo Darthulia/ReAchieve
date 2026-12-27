@@ -1,0 +1,137 @@
+@using ReAchieve.Core.Profiles
+@implements IDisposable
+@inject ProfilesViewModel ViewModel
+@inject NavigationManager Navigation
+
+<section class="settings-section">
+    <h3 class="h6">Profiles</h3>
+
+    @if (ViewModel.Profiles.Count == 0)
+    {
+        <p class="text-body-secondary">No profiles yet.</p>
+    }
+    else
+    {
+        <ul class="profile-list">
+            @foreach (var profile in ViewModel.Profiles)
+            {
+                <li class="profile-list__item" @key="profile.ProfileId">
+                    @if (profile.AvatarUrl is not null)
+                    {
+                        <img class="profile-list__avatar" src="@profile.AvatarUrl" alt="" />
+                    }
+                    <span class="fw-semibold">@ProfilesViewModel.Name(profile)</span>
+                    <code>@profile.ProfileId</code>
+                    @if (profile.ProfileId == ViewModel.SelectedId)
+                    {
+                        <span class="badge text-bg-primary">Active</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                @onclick="() => SwitchAsync(profile.ProfileId)">Switch</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!_open && ViewModel.Result is AddProfileResult.Added)
+    {
+        <div class="alert alert-success" role="status">Profile added.</div>
+    }
+    else if (!_open && ViewModel.Result is AddProfileResult.AddedWithoutName)
+    {
+        <div class="alert alert-warning" role="status">
+            Profile added, but its name and avatar could not be fetched. They are fetched again at the next start,
+            if an API key is set.
+        </div>
+    }
+
+    @if (_open)
+    {
+        <Modal Title="Add profile" OnClose="Close">
+            @if (_submitted)
+            {
+                switch (ViewModel.Result)
+                {
+                    case AddProfileResult.Invalid:
+                        <div class="alert alert-danger" role="alert">A SteamID64 is 17 digits starting with 7656119.</div>
+                        break;
+                    case AddProfileResult.Duplicate:
+                        <div class="alert alert-danger" role="alert">That profile is in the list already.</div>
+                        break;
+                    case AddProfileResult.UnknownProfile:
+                        <div class="alert alert-danger" role="alert">Steam knows no profile with that SteamID64.</div>
+                        break;
+                }
+            }
+
+            <form @onsubmit="AddAsync">
+                <label class="settings-folder">SteamID64
+                    <input type="password" class="form-control" autocomplete="off" @ref="_input"
+                           @bind="ViewModel.NewSteamId" />
+                </label>
+                <div class="settings-actions">
+                    <button type="submit" class="btn btn-primary" disabled="@ViewModel.IsAdding">Add profile</button>
+                </div>
+            </form>
+        </Modal>
+    }
+</section>
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.Changed += OnChanged;
+        await ViewModel.LoadAsync();
+    }
+
+    public void Dispose() => ViewModel.Changed -= OnChanged;
+
+    private bool _open;
+    private bool _submitted;
+    private bool _focus;
+    private ElementReference _input;
+
+    public void Open()
+    {
+        (_open, _submitted, _focus) = (true, false, true);
+        StateHasChanged();
+    }
+
+    private void Close()
+    {
+        _open = false;
+        ViewModel.NewSteamId = string.Empty;
+    }
+
+    private async Task AddAsync()
+    {
+        await ViewModel.AddAsync();
+        _submitted = true;
+        if (ViewModel.Result is AddProfileResult.Added or AddProfileResult.AddedWithoutName)
+        {
+            _open = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus && _open)
+        {
+            _focus = false;
+            await _input.FocusAsync();
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Every page reads the profile when it opens, so switching loads the page again.
+    private async Task SwitchAsync(string profileId)
+    {
+        if (await ViewModel.SwitchAsync(profileId))
+        {
+            Navigation.Refresh(forceReload: true);
+        }
+    }
+}

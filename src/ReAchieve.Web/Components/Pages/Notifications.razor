@@ -1,0 +1,89 @@
+@page "/notifications"
+@implements IAsyncDisposable
+@inject NotificationsViewModel ViewModel
+@inject NavigationManager Navigation
+
+<PageTitle>Notifications</PageTitle>
+
+<h1 class="h3 mb-3">Notifications</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.Messages.Count == 0)
+    {
+        <p class="text-body-secondary">No notifications yet.</p>
+    }
+    else
+    {
+        <div class="notification-list">
+            @foreach (var message in ViewModel.Messages)
+            {
+                <NotificationItem @key="message.Id" Type="message.Type" Title="@message.Title" Text="@message.Text"
+                                  CreatedAt="message.CreatedAt" IsRead="message.IsRead"
+                                  ManualAcknowledge="message.ManualAcknowledge"
+                                  GameUrl="@(message.AppId is { } appId ? GameLinks.Detail(appId) : null)"
+                                  OnInteract="@(() => ViewModel.InteractAsync(message.Id))">
+                    <Actions>
+                        @if (NotificationsViewModel.CanAcknowledge(message))
+                        {
+                            <button type="button" class="btn btn-warning btn-sm"
+                                    @onclick="() => ViewModel.AcknowledgeAsync(message.Id)">Acknowledge</button>
+                        }
+                        @if (NotificationsViewModel.CanMarkRead(message))
+                        {
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    @onclick="() => ViewModel.InteractAsync(message.Id)">Mark as read</button>
+                        }
+                        @if (NotificationsViewModel.CanMarkUnread(message))
+                        {
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    @onclick="() => ViewModel.MarkUnreadAsync(message.Id)">Mark as unread</button>
+                        }
+                    </Actions>
+                </NotificationItem>
+            }
+        </div>
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+
+    private IDisposable? _leaving;
+
+    // Only the interactive page is ever seen; the prerendered one is disposed without this.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            ViewModel.Shown();
+            _leaving = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
+        }
+    }
+
+    // Leaving the page (SPEC 5.6). A navigation inside the app is handled before the next page reads the messages:
+    // that page is initialized before this one is disposed.
+    private async ValueTask OnLocationChangingAsync(LocationChangingContext context)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.ToAbsoluteUri(context.TargetLocation).ToString());
+        if (path.Split('?', '#')[0] != "notifications")
+        {
+            await ViewModel.LeaveAsync();
+        }
+    }
+
+    // Reloading or closing the tab only disposes the page.
+    public async ValueTask DisposeAsync()
+    {
+        _leaving?.Dispose();
+        await ViewModel.LeaveAsync();
+    }
+}

@@ -1,0 +1,27 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject BackupViewModel ViewModel
+
+<section class="settings-section">
+    <h2 class="h4">Backup</h2>
+    <p class="text-body-secondary">
+        Copies the database to a new file in this folder. The encryption key ring is not included: after restoring on
+        another machine, a key saved here must be entered again.
+    </p>
+
+    <label class="settings-folder">Folder
+        <input type="text" class="form-control" @bind="ViewModel.Folder" />
+    </label>
+    <div class="settings-actions">
+        <button type="button" class="btn btn-primary" disabled="@ViewModel.IsRunning"
+                @onclick="() => ViewModel.BackUpAsync()">Back up database</button>
+    </div>
+
+    @if (ViewModel.Result is { Succeeded: true } done)
+    {
+        <div class="alert alert-success" role="status">Backed up to <code>@done.FilePath</code></div>
+    }
+    else if (ViewModel.Result is { } failed)
+    {
+        <div class="alert alert-danger" role="alert">Backup failed: @failed.Error</div>
+    }
+</section>

@@ -1,0 +1,73 @@
+@using ReAchieve.Core.Domain
+@using ReAchieve.Core.Notifications
+
+<article class="notification-item @(IsRead ? string.Empty : "is-new")" @onclick="OnInteract">
+    <header class="notification-item__header">
+        <span class="badge text-bg-secondary">@TypeLabel</span>
+        @if (!IsRead)
+        {
+            <span class="badge text-bg-primary">New</span>
+        }
+        @if (ManualAcknowledge && !IsRead)
+        {
+            <span class="badge text-bg-warning">Needs acknowledging</span>
+        }
+        <span class="notification-item__time">@LocalTime.Show(CreatedAt)</span>
+    </header>
+    <h3 class="h6 notification-item__title">
+        @if (GameUrl is null)
+        {
+            @Title
+        }
+        else
+        {
+            <a href="@GameUrl">@Title</a>
+        }
+    </h3>
+    <p class="notification-item__text mb-0">@NotificationText.ForDisplay(Type, Text)</p>
+    @if (Actions is not null)
+    {
+        @* A button decides for itself; its click must not also count as a click on the message. *@
+        <div class="notification-item__actions" @onclick:stopPropagation="true">@Actions</div>
+    }
+</article>
+
+@code {
+    /// <summary>The message type; shown as its English label (SPEC 5.6).</summary>
+    [Parameter, EditorRequired]
+    public NotificationType Type { get; set; }
+
+    /// <summary>Short headline.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Message body.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>When the message was created (UTC); shown in local time.</summary>
+    [Parameter, EditorRequired]
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>False shows the "New" badge and the highlight (SPEC 5.6).</summary>
+    [Parameter]
+    public bool IsRead { get; set; }
+
+    /// <summary>True shows, while unread, that the message stays unread until it is acknowledged (SPEC 5.6).</summary>
+    [Parameter]
+    public bool ManualAcknowledge { get; set; }
+
+    /// <summary>Where the headline links to (a game page). Null renders the headline without a link.</summary>
+    [Parameter]
+    public string? GameUrl { get; set; }
+
+    /// <summary>A click anywhere on the message, including its link, except on <see cref="Actions"/>.</summary>
+    [Parameter]
+    public EventCallback OnInteract { get; set; }
+
+    /// <summary>Buttons shown under the text; null shows none.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    private string TypeLabel => NotificationLabels.For(Type);
+}

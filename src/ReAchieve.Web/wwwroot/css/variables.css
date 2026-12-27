@@ -1,0 +1,129 @@
+/*
+ * Theme variables (SPEC 5.8: styling through CSS files and variables, no inline styles).
+ * Change colours and spacing here; the components and pages read these names only.
+ */
+:root {
+    --sad-bg: #f5f6f8;
+    --sad-surface: #ffffff;
+    --sad-border: #dfe3e8;
+    --sad-text: #1b2430;
+    --sad-text-muted: #5b6573;
+
+    --sad-accent: #1b6ca8;
+    --sad-new: #0d6efd;
+    --sad-lost: #b02a37;
+    --sad-regained: #198754;
+    --sad-completed: #e0ac2b;
+    --sad-completed-text: #2b1f00;
+    --sad-completed-glow-color: #e0ac2b;
+    --sad-completed-glow-strength: 65%;
+    --sad-ribbon-fill: #1b2838;
+    --sad-ribbon-rod: #2a475e;
+    --sad-ribbon-outline: #66c0f4;
+    --sad-ribbon-star: #ffc82c;
+    --sad-ribbon-star-outline: #e09b12;
+    --sad-ribbon-rim: #c7d5e0;
+    --sad-ribbon-shadow: rgba(23, 26, 33, 0.85);
+
+    --sad-rarity-ultra: #6f2dbd;
+    --sad-rarity-rare: #0b7a75;
+    --sad-rarity-uncommon: #2e7d32;
+    --sad-rarity-common: #6c757d;
+
+    --sad-progress-track: #e4e8ee;
+    --sad-progress-fill: #1b6ca8;
+
+    --sad-radius: 0.5rem;
+    --sad-space-1: 0.25rem;
+    --sad-space-2: 0.5rem;
+    --sad-space-3: 1rem;
+    --sad-space-4: 1.5rem;
+
+    --sad-card-min-width: 15rem;
+    --sad-page-width: 75%;
+    --sad-games-per-row: 5;
+    --sad-image-aspect: 460 / 215;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --sad-bg: #14181f;
+        --sad-surface: #1d232d;
+        --sad-border: #3a4352;
+        --sad-text: #e6eaf0;
+        --sad-text-muted: #a6aebb;
+
+        --sad-progress-track: #2d3644;
+
+        --sad-completed-glow-strength: 45%;
+    }
+}
+
+/*
+ * Bootstrap stays in its light theme (nothing sets data-bs-theme without a script), so in a dark system theme its own
+ * variables are redirected here too. Otherwise its light backgrounds sit under the light text above (#118).
+ */
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+
+        --sad-accent: #6cb6f5;
+        --sad-regained: #4cc38a;
+        --sad-progress-fill: #3d93d6;
+
+        --bs-body-color: var(--sad-text);
+        --bs-body-color-rgb: 230, 234, 240;
+        --bs-body-bg: var(--sad-bg);
+        --bs-body-bg-rgb: 20, 24, 31;
+        --bs-emphasis-color: #ffffff;
+        --bs-emphasis-color-rgb: 255, 255, 255;
+        --bs-secondary-color: var(--sad-text-muted);
+        --bs-secondary-color-rgb: 166, 174, 187;
+        --bs-secondary-bg: var(--sad-progress-track);
+        --bs-secondary-bg-rgb: 45, 54, 68;
+        --bs-tertiary-color: var(--sad-text-muted);
+        --bs-tertiary-color-rgb: 166, 174, 187;
+        --bs-tertiary-bg: var(--sad-surface);
+        --bs-tertiary-bg-rgb: 29, 35, 45;
+        --bs-border-color: var(--sad-border);
+        --bs-link-color: var(--sad-accent);
+        --bs-link-color-rgb: 108, 182, 245;
+        --bs-link-hover-color: #9bcdf8;
+        --bs-link-hover-color-rgb: 155, 205, 248;
+
+        --bs-primary-text-emphasis: #6ea8fe;
+        --bs-secondary-text-emphasis: #c0c5cc;
+        --bs-danger-text-emphasis: #ea868f;
+        --bs-warning-text-emphasis: #ffda6a;
+        --bs-info-text-emphasis: #6edff6;
+        --bs-primary-bg-subtle: #031633;
+        --bs-secondary-bg-subtle: #232a35;
+        --bs-danger-bg-subtle: #2c0b0e;
+        --bs-warning-bg-subtle: #332701;
+        --bs-info-bg-subtle: #032830;
+        --bs-primary-border-subtle: #084298;
+        --bs-secondary-border-subtle: #41464b;
+        --bs-danger-border-subtle: #842029;
+        --bs-warning-border-subtle: #997404;
+        --bs-info-border-subtle: #087990;
+    }
+
+    /* Bootstrap draws these with fixed light-theme colours. */
+    .form-select {
+        --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23e6eaf0' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    }
+
+    .btn-outline-secondary {
+        --bs-btn-color: var(--sad-text-muted);
+        --bs-btn-border-color: var(--sad-text-muted);
+        --bs-btn-disabled-color: var(--sad-text-muted);
+        --bs-btn-disabled-border-color: var(--sad-text-muted);
+    }
+
+    .btn-outline-primary {
+        --bs-btn-color: var(--sad-accent);
+        --bs-btn-border-color: var(--sad-accent);
+        --bs-btn-disabled-color: var(--sad-accent);
+        --bs-btn-disabled-border-color: var(--sad-accent);
+    }
+}

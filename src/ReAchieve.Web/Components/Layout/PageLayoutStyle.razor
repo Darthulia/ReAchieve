@@ -1,0 +1,27 @@
+@using ReAchieve.Core.Settings
+@implements IDisposable
+@inject PageLayoutViewModel Layout
+
+@* Hands the owner's layout settings to the stylesheet as CSS variables (SPEC 5.8). *@
+<style>
+    :root {
+        --sad-page-width: @(Layout.Settings.PageWidthPercent)%;
+        --sad-games-per-row: @(Layout.Settings.GamesPerRow);
+        --sad-ribbon-size: @(Layout.Settings.CompletedRibbonSizePercent);
+        --sad-completed-glow-color: @(Layout.Settings.CompletedGlowColor);
+        --sad-sash-display: @(Layout.Settings.CompletedMark == CompletedMarkStyle.Sash ? "block" : "none");
+        --sad-ribbon-display: @(Layout.Settings.CompletedMark == CompletedMarkStyle.Ribbon ? "block" : "none");
+    }
+</style>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Layout.Changed += OnChanged;
+        await Layout.LoadAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Layout.Changed -= OnChanged;
+}

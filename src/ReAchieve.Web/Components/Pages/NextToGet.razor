@@ -1,0 +1,51 @@
+@page "/next-to-get"
+@inject NextToGetViewModel ViewModel
+
+<PageTitle>Next to get</PageTitle>
+
+<h1 class="h3 mb-3">Next to get</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.MatchCount == 0)
+    {
+        <p class="text-body-secondary">No incomplete games with achievements are saved. A <a href="">hard refresh</a> on the Home page fetches your games.</p>
+    }
+    else
+    {
+        <p class="text-body-secondary" role="status">@ViewModel.MatchCount incomplete @(ViewModel.MatchCount == 1 ? "game" : "games"), closest to completion first.</p>
+
+        <div class="game-grid">
+            @foreach (var game in ViewModel.PageGames)
+            {
+                <GameCard @key="game.AppId" AppId="game.AppId" Name="@game.Name" PlaytimeMinutes="game.PlaytimeMinutes"
+                          Unlocked="game.UnlockedAchievements" Total="game.TotalAchievements"
+                          LostCompletionSince="game.LostCompletionSince" DetailUrl="@GameLinks.Detail(game.AppId)"
+                          OnIgnore="() => ViewModel.IgnoreAsync(game.AppId)" />
+            }
+        </div>
+
+        @if (ViewModel.PageCount > 1)
+        {
+            <nav class="game-pager" aria-label="Pages">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == 1)"
+                        @onclick="() => ViewModel.Page--">Previous</button>
+                <span>Page @ViewModel.Page of @ViewModel.PageCount</span>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == ViewModel.PageCount)"
+                        @onclick="() => ViewModel.Page++">Next</button>
+            </nav>
+        }
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+}

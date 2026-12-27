@@ -1,0 +1,18 @@
+<div class="achievement-progress">
+    <progress class="achievement-progress__meter" value="@Value" max="100" aria-label="Completion"></progress>
+    <span class="achievement-progress__label">@Label</span>
+</div>
+
+@code {
+    /// <summary>Unlocked achievements. Must not be above <see cref="Total"/>.</summary>
+    [Parameter, EditorRequired]
+    public int Unlocked { get; set; }
+
+    /// <summary>All achievements of the game. Zero shows "No achievements" and an empty bar.</summary>
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    private double Value => ProgressFormat.Value(Unlocked, Total);
+
+    private string Label => ProgressFormat.Label(Unlocked, Total);
+}

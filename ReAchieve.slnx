@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReAchieve.Core/ReAchieve.Core.csproj" />
+    <Project Path="src/ReAchieve.Infrastructure/ReAchieve.Infrastructure.csproj" />
+    <Project Path="src/ReAchieve.Web/ReAchieve.Web.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/ReAchieve.RealAccountCheck/ReAchieve.RealAccountCheck.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReAchieve.Tests/ReAchieve.Tests.csproj" />
+  </Folder>
+</Solution>

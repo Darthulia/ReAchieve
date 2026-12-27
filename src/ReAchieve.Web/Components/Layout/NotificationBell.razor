@@ -1,0 +1,108 @@
+@implements IDisposable
+@inject NotificationBellViewModel ViewModel
+@inject NavBadgeViewModel Badge
+@inject NavigationManager Navigation
+
+@*
+    The bell and its popover (SPEC 5.6, 5.7). No JavaScript: a click on the backdrop behind the popover or Escape
+    closes it, and so does moving to another page.
+*@
+<div class="bell" @onkeydown="OnKeyDown">
+    <button type="button" class="btn btn-outline-secondary btn-sm bell__button"
+            aria-label="@ButtonLabel" aria-haspopup="true" aria-expanded="@ViewModel.IsOpen.ToString().ToLowerInvariant()"
+            @onclick="ToggleAsync">
+        <svg class="bell__icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2m.995-14.901a1 1 0 1 0-1.99 0A5 5 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901"/></svg>
+        @if (ViewModel.ShowBadge)
+        {
+            <span class="badge rounded-pill text-bg-danger nav-badge">@ViewModel.BadgeText</span>
+        }
+    </button>
+
+    @if (ViewModel.IsOpen)
+    {
+        <button type="button" class="bell__backdrop" tabindex="-1" aria-hidden="true" @onclick="ViewModel.Close"></button>
+        <section class="bell__popover" aria-label="Recent notifications">
+            @if (!ViewModel.HasProfile)
+            {
+                <p class="text-body-secondary mb-0">No profile is selected.</p>
+            }
+            else if (ViewModel.Messages.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">No notifications yet.</p>
+            }
+            else
+            {
+                <div class="notification-list">
+                    @foreach (var message in ViewModel.Messages)
+                    {
+                        <NotificationItem @key="message.Id" Type="message.Type" Title="@message.Title" Text="@message.Text"
+                                          CreatedAt="message.CreatedAt" IsRead="message.IsRead"
+                                          ManualAcknowledge="message.ManualAcknowledge"
+                                          GameUrl="@(message.AppId is { } appId ? GameLinks.Detail(appId) : null)"
+                                          OnInteract="@(() => ViewModel.InteractAsync(message.Id))">
+                            <Actions>
+                                @if (NotificationsViewModel.CanAcknowledge(message))
+                                {
+                                    <button type="button" class="btn btn-warning btn-sm"
+                                            @onclick="() => ViewModel.AcknowledgeAsync(message.Id)">Acknowledge</button>
+                                }
+                            </Actions>
+                        </NotificationItem>
+                    }
+                </div>
+            }
+            <a class="bell__all" href="notifications">All notifications</a>
+        </section>
+    }
+</div>
+
+@code {
+    private string ButtonLabel => ViewModel.ShowBadge ? $"Notifications, {ViewModel.UnreadCount} unread" : "Notifications";
+
+    private Task ToggleAsync() => ViewModel.ToggleAsync();
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            ViewModel.Close();
+        }
+    }
+
+    // Only once the page is interactive: the prerendered one is thrown away and follows nothing.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Badge.Changed += OnBadgeChanged;
+            Navigation.LocationChanged += OnLocationChanged;
+        }
+    }
+
+    private void OnBadgeChanged() => _ = InvokeAsync(ReloadAsync);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            await ViewModel.ReloadIfOpenAsync();
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        ViewModel.Close();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Badge.Changed -= OnBadgeChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

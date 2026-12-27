@@ -1,0 +1,76 @@
+@inject ApiKeyViewModel ViewModel
+
+<section class="settings-section">
+    <h3 class="h6">Steam API key</h3>
+    <p>@(ViewModel.IsSet ? "Set" : "Not set")</p>
+
+    @if (ViewModel.IsStoredKeyUnreadable)
+    {
+        <div class="alert alert-warning" role="status">
+            The key saved here cannot be read on this machine or account. Enter it again.
+        </div>
+    }
+    @if (!_open && ViewModel.Message is not null)
+    {
+        <div class="alert alert-success" role="status">@ViewModel.Message</div>
+    }
+
+    @if (_open)
+    {
+        <Modal Title="Change API key" OnClose="Close">
+            @if (_submitted && ViewModel.Error is not null)
+            {
+                <div class="alert alert-danger" role="alert">@ViewModel.Error</div>
+            }
+
+            @* The input has no name and the form posts, so the value can never end up in a URL. *@
+            <form method="post" autocomplete="off" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+                <label class="settings-folder">New key
+                    <input type="password" class="form-control" autocomplete="new-password" @ref="_input"
+                           @bind="ViewModel.NewKey" />
+                </label>
+                <div class="settings-actions">
+                    <button type="submit" class="btn btn-primary" disabled="@ViewModel.IsSaving">Test and save</button>
+                </div>
+            </form>
+        </Modal>
+    }
+</section>
+
+@code {
+    private bool _open;
+    private bool _submitted;
+    private bool _focus;
+    private ElementReference _input;
+
+    public void Open()
+    {
+        (_open, _submitted, _focus) = (true, false, true);
+        StateHasChanged();
+    }
+
+    private void Close()
+    {
+        _open = false;
+        ViewModel.NewKey = string.Empty;
+    }
+
+    private async Task SubmitAsync()
+    {
+        await ViewModel.SubmitAsync();
+        _submitted = true;
+        if (ViewModel.Error is null)
+        {
+            _open = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus && _open)
+        {
+            _focus = false;
+            await _input.FocusAsync();
+        }
+    }
+}

@@ -1,0 +1,138 @@
+@page "/refresh-history"
+@using ReAchieve.Core.Domain
+@implements IDisposable
+@inject RefreshHistoryViewModel ViewModel
+@inject RefreshViewModel Refresh
+
+<PageTitle>Refresh history</PageTitle>
+
+<h1 class="h3 mb-3">Refresh history</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.RowCount == 0)
+    {
+        <p class="text-body-secondary">No refresh has run yet.</p>
+    }
+    else
+    {
+        <RetryPanel Games="ViewModel.Retryable"
+                    CanStart="@(!Refresh.IsRunning)"
+                    OnRetry="@(() => Refresh.StartAsync(RefreshMode.Retry))" />
+
+        @if (Refresh.ProgressText is not null)
+        {
+            <p role="status">@Refresh.ProgressText</p>
+        }
+
+        @if (Refresh.Message is not null)
+        {
+            <div class="alert alert-warning" role="alert">@Refresh.Message</div>
+        }
+
+        <table class="table align-top">
+            <thead>
+                <tr>
+                    <th scope="col">Mode</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Ended</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Checked</th>
+                    <th scope="col">Changed</th>
+                    <th scope="col">Events</th>
+                    <th scope="col">Failed games</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in ViewModel.PageRows)
+                {
+                    <tr @key="row.Id">
+                        <td>@row.Mode</td>
+                        <td>@row.Started</td>
+                        <td>@(row.Finished ?? "-")</td>
+                        <td>@row.Outcome</td>
+                        <td>@row.Checked@(row.Skipped > 0 ? $" ({row.Skipped} skipped)" : "")</td>
+                        <td>@row.Changed</td>
+                        <td>@row.Events</td>
+                        <td>
+                            @if (row.FailedGames.Count == 0)
+                            {
+                                @row.Failed
+                            }
+                            else
+                            {
+                                <details>
+                                    <summary>@row.Failed</summary>
+                                    <ul class="mb-0">
+                                        @foreach (var game in row.FailedGames)
+                                        {
+                                            <li><FailedGameName AppId="game.AppId" Name="@game.Name" IsSaved="game.IsSaved" /></li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (ViewModel.PageCount > 1)
+        {
+            <nav class="game-pager" aria-label="Pages">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == 1)"
+                        @onclick="() => ViewModel.Page--">Previous</button>
+                <span>Page @ViewModel.Page of @ViewModel.PageCount</span>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == ViewModel.PageCount)"
+                        @onclick="() => ViewModel.Page++">Next</button>
+            </nav>
+        }
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Refresh.Changed += OnRefreshChanged;
+            Refresh.Finished += OnRefreshFinished;
+            Refresh.Watch();
+        }
+    }
+
+    // Both arrive on the refresh's thread.
+    private void OnRefreshChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnRefreshFinished() => _ = InvokeAsync(ReloadAsync);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            await ViewModel.LoadAsync();
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    public void Dispose()
+    {
+        Refresh.Changed -= OnRefreshChanged;
+        Refresh.Finished -= OnRefreshFinished;
+        Refresh.Dispose();
+    }
+}

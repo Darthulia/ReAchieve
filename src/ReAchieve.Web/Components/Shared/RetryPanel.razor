@@ -1,0 +1,33 @@
+@using ReAchieve.Core.Refresh
+@* The failed games and the button that retries them (SPEC 5.3). Parameters only. Nothing is shown with none. *@
+@if (Games.Count > 0)
+{
+    <section class="refresh-panel" aria-labelledby="retry-heading">
+        <h2 class="h5" id="retry-heading">Failed games</h2>
+        <p class="refresh-panel__hint">These could not be checked and have not succeeded since.</p>
+        <ul>
+            @foreach (var game in Games)
+            {
+                <li @key="game.AppId">
+                    <FailedGameName AppId="game.AppId" Name="@game.Name" IsSaved="game.IsSaved" />
+                </li>
+            }
+        </ul>
+        <div class="refresh-panel__actions">
+            <button type="button" class="btn btn-outline-primary" disabled="@(!CanStart)" @onclick="OnRetry">
+                Retry failed games
+            </button>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RetryGame> Games { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public bool CanStart { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+}

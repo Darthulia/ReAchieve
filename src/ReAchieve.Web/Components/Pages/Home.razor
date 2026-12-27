@@ -1,0 +1,152 @@
+@page "/"
+@using ReAchieve.Core.Domain
+@implements IDisposable
+@inject HomeViewModel ViewModel
+@inject RefreshViewModel Refresh
+
+<h1 class="h3 mb-3">Home</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (ViewModel.IsKeyMissing)
+    {
+        <div class="alert alert-warning" role="status">
+            No usable Steam API key is set, so nothing can be refreshed.
+            <a class="alert-link" href="settings">Enter it on the Settings page</a>.
+        </div>
+    }
+
+    <div class="home-top">
+        @if (ViewModel.HasProfile)
+        {
+            <section class="profile-summary" aria-label="Profile">
+                @if (ViewModel.AvatarUrl is not null)
+                {
+                    <img class="profile-summary__avatar" src="@ViewModel.AvatarUrl" alt="" />
+                }
+                <div>
+                    <h2 class="h5 mb-1">@ViewModel.Name</h2>
+                    <dl class="profile-summary__stats">
+                        <div><dt>Games</dt><dd>@ViewModel.GameCount</dd></div>
+                        <div><dt>Achievements</dt><dd>@ViewModel.TotalAchievements</dd></div>
+                        <div><dt>Overall completion</dt><dd>@ViewModel.CompletionText</dd></div>
+                        <div><dt>Completed games</dt><dd>@ViewModel.CompletedGamesText</dd></div>
+                    </dl>
+                </div>
+            </section>
+        }
+        else
+        {
+            <NoProfile />
+        }
+
+        <RefreshPanel CanStart="@(ViewModel.HasProfile && !Refresh.IsRunning)"
+                      LastFullCheckText="@ViewModel.LastFullCheckText"
+                      ProgressText="@Refresh.ProgressText"
+                      Done="Refresh.Done"
+                      Total="Refresh.Total"
+                      CurrentGame="@Refresh.CurrentGame"
+                      Message="@Refresh.Message"
+                      ResultText="@Refresh.ResultText"
+                      ResultIsError="Refresh.ResultIsError"
+                      OnHardRefresh="@(() => Refresh.StartAsync(RefreshMode.Hard))"
+                      OnSoftRefresh="@(() => Refresh.StartAsync(RefreshMode.Soft))" />
+    </div>
+
+    @if (ViewModel.HasProfile)
+    {
+        <section class="home-section" aria-labelledby="lost-heading">
+            <h2 class="h5" id="lost-heading">Lost completion</h2>
+            @if (ViewModel.GameCount == 0)
+            {
+                <p class="text-body-secondary">No games are saved yet. Run a hard refresh to fetch them.</p>
+            }
+            else if (ViewModel.LostGames.Count == 0)
+            {
+                <p class="text-body-secondary">No game is marked as lost completion.</p>
+            }
+            else
+            {
+                <div class="game-grid">
+                    @foreach (var game in ViewModel.LostGames)
+                    {
+                        <GameCard @key="game.AppId" AppId="game.AppId" Name="@game.Name"
+                                  Unlocked="game.UnlockedAchievements" Total="game.TotalAchievements"
+                                  LostCompletionSince="game.LostCompletionSince"
+                                  PlaytimeMinutes="game.PlaytimeMinutes"
+                                  DetailUrl="@GameLinks.Detail(game.AppId)" />
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="home-section" aria-labelledby="played-heading">
+            <h2 class="h5" id="played-heading">Recently played</h2>
+            @if (ViewModel.RecentGames.Count == 0)
+            {
+                <p class="text-body-secondary">
+                    No playtime from the last two weeks is saved. A hard or soft refresh reads what Steam sends.
+                </p>
+            }
+            else
+            {
+                <p class="text-body-secondary">Playtime in the two weeks before @ViewModel.RecentReadText.</p>
+                <div class="game-grid">
+                    @foreach (var game in ViewModel.RecentGames)
+                    {
+                        <GameCard @key="game.AppId" AppId="game.AppId" Name="@game.Name"
+                                  Unlocked="game.UnlockedAchievements" Total="game.TotalAchievements"
+                                  LostCompletionSince="game.LostCompletionSince"
+                                  PlaytimeMinutes="game.PlaytimeMinutes"
+                                  RecentPlaytimeMinutes="game.RecentPlaytimeMinutes"
+                                  DetailUrl="@GameLinks.Detail(game.AppId)" />
+                    }
+                </div>
+            }
+        </section>
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+
+    // Only once the page is interactive: the prerendered one is thrown away and follows nothing.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Refresh.Changed += OnRefreshChanged;
+            Refresh.Finished += OnRefreshFinished;
+            Refresh.Watch();
+        }
+    }
+
+    // Both arrive on the refresh's thread.
+    private void OnRefreshChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnRefreshFinished() => _ = InvokeAsync(ReloadAsync);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            await ViewModel.LoadAsync();
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    public void Dispose()
+    {
+        Refresh.Changed -= OnRefreshChanged;
+        Refresh.Finished -= OnRefreshFinished;
+        Refresh.Dispose();
+    }
+}

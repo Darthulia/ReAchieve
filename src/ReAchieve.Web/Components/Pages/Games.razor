@@ -1,0 +1,116 @@
+@page "/games"
+@inject GamesViewModel ViewModel
+
+<PageTitle>Games</PageTitle>
+
+<h1 class="h3 mb-3">Games</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.WithAchievementsCount + ViewModel.WithoutAchievementsCount == 0)
+    {
+        <p class="text-body-secondary">No games are saved yet. Run a hard refresh on the <a href="">Home</a> page.</p>
+    }
+    else
+    {
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <button type="button" class="nav-link @Active(GameTab.WithAchievements)"
+                        aria-pressed="@Pressed(GameTab.WithAchievements)"
+                        @onclick="() => ViewModel.Tab = GameTab.WithAchievements">
+                    With achievements (@ViewModel.WithAchievementsCount)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link @Active(GameTab.WithoutAchievements)"
+                        aria-pressed="@Pressed(GameTab.WithoutAchievements)"
+                        @onclick="() => ViewModel.Tab = GameTab.WithoutAchievements">
+                    No achievements (@ViewModel.WithoutAchievementsCount)
+                </button>
+            </li>
+        </ul>
+
+        <div class="game-controls">
+            <label class="game-controls__search">
+                <span>Search by name</span>
+                <input type="search" class="form-control" @bind="ViewModel.Search" @bind:event="oninput" />
+            </label>
+            @if (ViewModel.Tab == GameTab.WithAchievements)
+            {
+                <label>
+                    <span>Show</span>
+                    <select class="form-select" @bind="ViewModel.Filter">
+                        <option value="@GameFilter.All">All</option>
+                        <option value="@GameFilter.Incomplete">Incomplete</option>
+                        <option value="@GameFilter.Completed">Completed</option>
+                        <option value="@GameFilter.LostCompletion">Lost completion</option>
+                        <option value="@GameFilter.Ignored">Ignored</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Sort by</span>
+                    <select class="form-select" @bind="ViewModel.Sort">
+                        <option value="@GameSort.Name">Name</option>
+                        <option value="@GameSort.Completion">Completion % (highest first)</option>
+                        <option value="@GameSort.AchievementsLeft">Achievements left (fewest first)</option>
+                        <option value="@GameSort.LastPlayed">Last played (latest first)</option>
+                        <option value="@GameSort.Playtime">Playtime (most first)</option>
+                    </select>
+                </label>
+            }
+        </div>
+
+        <p class="text-body-secondary" role="status">@ViewModel.MatchCount @(ViewModel.MatchCount == 1 ? "game" : "games")</p>
+
+        @if (ViewModel.ShowNoLastPlayedNotice)
+        {
+            <div class="alert alert-secondary" role="status">
+                No game has a last-played date, so this sort shows the games by name. Steam sent no dates with the owned
+                games. It is believed to send them only when the API key belongs to the same account as the SteamID
+                (not verified).
+            </div>
+        }
+
+        @if (ViewModel.HasNoMatches)
+        {
+            <p class="text-body-secondary">No game matches the search or the filter.</p>
+        }
+
+        <div class="game-grid">
+            @foreach (var game in ViewModel.PageGames)
+            {
+                <GameCard @key="game.AppId" AppId="game.AppId" Name="@game.Name"
+                          Unlocked="game.UnlockedAchievements" Total="game.TotalAchievements"
+                          LostCompletionSince="game.LostCompletionSince" PlaytimeMinutes="game.PlaytimeMinutes"
+                          DetailUrl="@GameLinks.Detail(game.AppId)" />
+            }
+        </div>
+
+        @if (ViewModel.PageCount > 1)
+        {
+            <nav class="game-pager" aria-label="Pages">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == 1)"
+                        @onclick="() => ViewModel.Page--">Previous</button>
+                <span>Page @ViewModel.Page of @ViewModel.PageCount</span>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == ViewModel.PageCount)"
+                        @onclick="() => ViewModel.Page++">Next</button>
+            </nav>
+        }
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    protected override async Task OnInitializedAsync() => await ViewModel.LoadAsync();
+
+    private string Active(GameTab tab) => ViewModel.Tab == tab ? "active" : string.Empty;
+
+    private string Pressed(GameTab tab) => ViewModel.Tab == tab ? "true" : "false";
+}

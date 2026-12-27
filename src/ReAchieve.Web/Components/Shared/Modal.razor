@@ -1,0 +1,27 @@
+@* A pop-up over the page. No JavaScript: the X, the backdrop and Escape close it. *@
+<div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-label="@Title" @onkeydown="OnKeyDownAsync">
+    <button type="button" class="modal-backdrop show border-0 w-100" tabindex="-1" aria-hidden="true" @onclick="OnClose"></button>
+    <div class="modal-dialog modal-dialog-centered modal-above">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5">@Title</h2>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="OnClose"></button>
+            </div>
+            <div class="modal-body">@ChildContent</div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private Task OnKeyDownAsync(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

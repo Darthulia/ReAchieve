@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+
+<PageLayoutStyle />
+<NavBar />
+
+<main class="app-container app-main py-4">
+    <ErrorBoundary @ref="_boundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="alert alert-danger" role="alert">
+                Something went wrong on this page. The log file has the details.
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>
+</main>
+
+@code {
+    private ErrorBoundary? _boundary;
+
+    // A navigation gives the next page a fresh start.
+    protected override void OnParametersSet() => _boundary?.Recover();
+}

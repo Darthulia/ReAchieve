@@ -1,0 +1,53 @@
+@using ReAchieve.Core.Steam
+@inject IGameHeaderImages Headers
+
+@if (_url is null)
+{
+    <span class="@CssClass game-image--none" aria-hidden="true"></span>
+}
+else
+{
+    <img class="@CssClass" src="@_url" alt="" loading="lazy" @onerror="OnErrorAsync" />
+}
+
+@code {
+    private int _appId;
+    private bool _lookedUp;
+    private string? _url;
+
+    [Parameter, EditorRequired]
+    public int AppId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string CssClass { get; set; } = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (AppId == _appId)
+        {
+            return;
+        }
+
+        _appId = AppId;
+        _lookedUp = Headers.TryGetKnown(AppId, out var known);
+        _url = _lookedUp ? known : GameImage.HeaderUrl(AppId);
+    }
+
+    // The usual address has no image: ask where it is, once. A second failure shows the empty box.
+    private async Task OnErrorAsync()
+    {
+        if (_lookedUp)
+        {
+            _url = null;
+            return;
+        }
+
+        _lookedUp = true;
+        var appId = _appId;
+        var found = await Headers.FindAsync(appId);
+        if (appId == _appId)
+        {
+            _url = found;
+        }
+    }
+}

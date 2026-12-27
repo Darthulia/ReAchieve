@@ -1,0 +1,119 @@
+@page "/rarity"
+@inject RarityViewModel ViewModel
+@implements IDisposable
+
+<PageTitle>Rarity</PageTitle>
+
+<h1 class="h3 mb-3">Rarity</h1>
+
+@if (ViewModel.IsLoaded)
+{
+    @if (!ViewModel.HasProfile)
+    {
+        <NoProfile />
+    }
+    else if (ViewModel.Count == 0)
+    {
+        <p class="text-body-secondary">No unlocked achievements are saved yet. Run a hard refresh on the <a href="">Home</a> page.</p>
+    }
+    else
+    {
+        <p class="text-body-secondary" role="status">
+            @ViewModel.Count unlocked @(ViewModel.Count == 1 ? "achievement" : "achievements"), rarest first.
+            @if (ViewModel.IsLoadingPercentages && ViewModel.Progress.Total > 0)
+            {
+                <span>Loading global percentages: @ViewModel.Progress.Done of @ViewModel.Progress.Total games.</span>
+            }
+        </p>
+
+        <div class="game-panel game-panel--list">
+            @foreach (var item in ViewModel.PageItems)
+            {
+                var achievement = item.Achievement;
+                <AchievementRow @key="(achievement.AppId, achievement.ApiName)" ApiName="@achievement.ApiName"
+                                Tier="item.Band" DisplayName="@achievement.DisplayName"
+                                Description="@achievement.Description" Unlocked="true"
+                                UnlockedAt="achievement.UnlockedAt" IconUrl="@achievement.IconUrl"
+                                GlobalPercent="achievement.GlobalPercent" GameName="@achievement.GameName"
+                                GameHref="@GameLinks.Detail(achievement.AppId)" />
+            }
+        </div>
+
+        @if (ViewModel.PageCount > 1)
+        {
+            <nav class="game-pager" aria-label="Pages">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == 1)"
+                        @onclick="() => ShowPageAsync(ViewModel.Page - 1)">Previous</button>
+                <span>Page @ViewModel.Page of @ViewModel.PageCount</span>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(ViewModel.Page == ViewModel.PageCount)"
+                        @onclick="() => ShowPageAsync(ViewModel.Page + 1)">Next</button>
+            </nav>
+        }
+    }
+}
+else
+{
+    <Loading />
+}
+
+@code {
+    private readonly CancellationTokenSource _left = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.Changed += Redraw;
+        await ViewModel.LoadAsync();
+    }
+
+    // Not during prerendering: only the live page waits for Steam.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await ViewModel.LoadIconsAsync(_left.Token);
+            var loading = ViewModel.LoadPercentagesAsync(_left.Token);
+            StateHasChanged();
+            await loading;
+            StateHasChanged();
+
+            // New percentages change the order, so other games may be on the page now.
+            await ViewModel.LoadIconsAsync(_left.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; what was fetched is saved.
+        }
+    }
+
+    public void Dispose()
+    {
+        ViewModel.Changed -= Redraw;
+        _left.Cancel();
+        _left.Dispose();
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    private async Task ShowPageAsync(int page)
+    {
+        ViewModel.Page = page;
+        StateHasChanged();
+        try
+        {
+            await ViewModel.LoadIconsAsync(_left.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; what was fetched is saved.
+        }
+    }
+
+
+
+
+}

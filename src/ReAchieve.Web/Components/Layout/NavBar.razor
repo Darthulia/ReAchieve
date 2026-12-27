@@ -1,0 +1,110 @@
+@implements IDisposable
+@inject NavBadgeViewModel Badge
+@inject ProfilesViewModel Profiles
+@inject NavigationManager Navigation
+
+@*
+    The top navigation bar (SPEC 5.7). It is always expanded (no collapse toggle), so it needs no JavaScript; the
+    layout targets desktop widths (SPEC 3). Switching the profile loads the page again.
+*@
+<header class="app-header">
+    <nav class="navbar navbar-expand bg-body-tertiary border-bottom app-navbar" aria-label="Main">
+        <div class="app-container app-container--bar">
+            <a class="navbar-brand fw-semibold" href="">ReAchieve</a>
+
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Home</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="games">Games</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="rarity">Rarity</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="next-to-get">Next to get</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="notifications">Notifications</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="refresh-history">Refresh history</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="settings">Settings</NavLink>
+                </li>
+            </ul>
+
+            @if (Profiles.Profiles.Count > 0)
+            {
+                <select class="form-select form-select-sm w-auto" aria-label="Profile"
+                        value="@Profiles.SelectedId" @onchange="SwitchProfileAsync">
+                    @if (Profiles.SelectedId is null)
+                    {
+                        <option value="">Select a profile</option>
+                    }
+                    @foreach (var profile in Profiles.Profiles)
+                    {
+                        <option value="@profile.ProfileId">@(profile.PersonaName ?? profile.ProfileId)</option>
+                    }
+                </select>
+            }
+
+            <NotificationBell />
+        </div>
+    </nav>
+</header>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Profiles.Changed += OnBadgeChanged;
+        await Profiles.LoadAsync();
+        await Badge.LoadAsync();
+    }
+
+    private async Task SwitchProfileAsync(ChangeEventArgs args)
+    {
+        if (await Profiles.SwitchAsync(args.Value as string))
+        {
+            Navigation.Refresh(forceReload: true);
+        }
+    }
+
+    // Only once the page is interactive: the prerendered one is thrown away and follows nothing.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Badge.Changed += OnBadgeChanged;
+            Badge.Stale += OnBadgeStale;
+            Badge.Watch();
+        }
+    }
+
+    private void OnBadgeChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Arrives on the refresh's thread.
+    private void OnBadgeStale() => _ = InvokeAsync(ReloadBadgeAsync);
+
+    private async Task ReloadBadgeAsync()
+    {
+        try
+        {
+            await Badge.LoadAsync();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    public void Dispose()
+    {
+        Profiles.Changed -= OnBadgeChanged;
+        Badge.Changed -= OnBadgeChanged;
+        Badge.Stale -= OnBadgeStale;
+        Badge.Dispose();
+    }
+}

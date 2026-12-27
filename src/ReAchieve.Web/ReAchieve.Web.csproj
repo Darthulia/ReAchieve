@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Windows Forms gives the tray icon of the published exe; its namespaces are used in one file only. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- Development runs keep their console; see the publish settings below. -->
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <AssemblyName>ReAchieve</AssemblyName>
+    <RootNamespace>ReAchieve.Web</RootNamespace>
+    <UserSecretsId>5b68072c-710b-4d02-a8e2-40566717eb67</UserSecretsId>
+  </PropertyGroup>
+
+  <!--
+    Publishing for a runtime (-r win-x64) gives one exe that needs nothing beside it. The page's files are then
+    embedded in the program: the SDK would leave them in a wwwroot folder beside the exe. Other builds keep the
+    normal static web assets, so dotnet watch serves and reloads the files from the source folder.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <!-- No console window: the exe shows a tray icon instead. -->
+    <OutputType>WinExe</OutputType>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReAchieve.Core\ReAchieve.Core.csproj" />
+    <ProjectReference Include="..\ReAchieve.Infrastructure\ReAchieve.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The defaults are embedded, and so not copied beside the program. -->
+    <Content Remove="appsettings.json" />
+    <None Remove="appsettings.json" />
+    <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.json" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <Content Update="wwwroot\**" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <EmbeddedResource Include="wwwroot\**" LogicalName="wwwroot.$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Blazor's script comes from the framework's package, whose targets give the folder. -->
+  <Target Name="EmbedBlazorScript" BeforeTargets="AssignTargetPaths" Condition="'$(RuntimeIdentifier)' != ''">
+    <ItemGroup>
+      <EmbeddedResource Include="$(BlazorFrameworkStaticWebAssetRoot)\blazor.web.js" LogicalName="wwwroot._framework.blazor.web.js" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(BlazorFrameworkStaticWebAssetRoot)\blazor.web.js')" Text="blazor.web.js was not found, so the exe would not work." />
+  </Target>
+
+</Project>

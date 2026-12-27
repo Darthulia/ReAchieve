@@ -1,0 +1,14 @@
+@* The one visual for "lost completion" (SPEC 5.5, 5.8). Renders nothing unless Since has a value. *@
+@if (Since is not null)
+{
+    <span class="lost-completion-marker" title="Lost 100% completion; since @LocalTime.Show(Since.Value)">Lost completion</span>
+}
+
+@code {
+    /// <summary>
+    /// When the game lost completion (UTC), from <c>Game.LostCompletionSince</c>. Null shows nothing. Acknowledging a
+    /// notification never clears this marker; only regaining 100% does (SPEC 5.6).
+    /// </summary>
+    [Parameter]
+    public DateTime? Since { get; set; }
+}

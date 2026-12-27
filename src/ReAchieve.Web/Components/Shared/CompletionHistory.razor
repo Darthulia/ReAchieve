@@ -1,0 +1,33 @@
+@using System.Globalization
+@using ReAchieve.Core.Domain
+
+@* Completion over the stored snapshots (SPEC 5.5). A snapshot exists only where something changed. *@
+<svg class="history-chart" viewBox="0 0 300 70" preserveAspectRatio="none" role="img" aria-label="Completion over time">
+    @if (Snapshots.Count > 1)
+    {
+        <polyline points="@Points" vector-effect="non-scaling-stroke" />
+    }
+</svg>
+<ul class="history-list list-unstyled small mb-0">
+    @if (Snapshots.Count == 0)
+    {
+        <li class="text-body-secondary">No history yet.</li>
+    }
+    @foreach (var snapshot in Snapshots.Reverse().Take(4))
+    {
+        <li class="d-flex justify-content-between">
+            <span>@LocalTime.Show(snapshot.TakenAt)</span>
+            <span>@snapshot.Unlocked of @snapshot.Total</span>
+        </li>
+    }
+</ul>
+@code {
+    /// <summary>Oldest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GameSnapshot> Snapshots { get; set; } = [];
+
+    // Evenly spaced: one step per change.
+    private string Points => string.Join(' ', Snapshots.Select((s, i) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{5 + (290d * i / (Snapshots.Count - 1)):0.#},{65 - (s.Total == 0 ? 0 : 60d * s.Unlocked / s.Total):0.#}")));
+}

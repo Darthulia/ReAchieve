@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ReAchieve.Core\ReAchieve.Core.csproj" />
+    <ProjectReference Include="..\..\src\ReAchieve.Infrastructure\ReAchieve.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ReAchieve.Web\ReAchieve.Web.csproj" />
+    <ProjectReference Include="..\..\tools\ReAchieve.RealAccountCheck\ReAchieve.RealAccountCheck.csproj" />
+  </ItemGroup>
+
+</Project>

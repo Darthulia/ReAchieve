@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    THROW-AWAY TOOL (issue #10). Run by the owner by hand against the real Steam account, never by CI and never by a
+    test. It has no tests of its own that start it; the formatter and helpers are unit-tested from the test project.
+    It shares the Web project's User Secrets id, so `dotnet user-secrets set` on the Web project
+    also feeds this tool.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <UserSecretsId>5b68072c-710b-4d02-a8e2-40566717eb67</UserSecretsId>
+    <RootNamespace>ReAchieve.RealAccountCheck</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ReAchieve.Core\ReAchieve.Core.csproj" />
+    <ProjectReference Include="..\..\src\ReAchieve.Infrastructure\ReAchieve.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

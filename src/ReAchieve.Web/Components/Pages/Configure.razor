@@ -1,0 +1,26 @@
+@page "/configure"
+@using ReAchieve.Core.Configuration
+@using ReAchieve.Web.Setup
+@inject SetupStatusService SetupStatus
+
+<main class="container py-4">
+    <h1 class="h3">Configure Steam access</h1>
+
+    @if (SetupStatus.IsApiKeyConfigured)
+    {
+        <div class="alert alert-success" role="status">A Steam API key is set.</div>
+    }
+    else if (SetupStatus.ApiKeyStatus == SecretStatus.Invalid)
+    {
+        <div class="alert alert-danger" role="alert">The configured Steam API key is not in a valid format.</div>
+    }
+    else
+    {
+        <div class="alert alert-warning" role="status">No Steam API key is set.</div>
+    }
+
+    <p class="text-body-secondary">
+        Enter the key on the <a href="settings">Settings page</a>, or set the environment variable
+        <code>Steam__ApiKey</code> and restart the app. The key is never shown again.
+    </p>
+</main>

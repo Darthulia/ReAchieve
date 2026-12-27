@@ -1,0 +1,103 @@
+@using ReAchieve.Core.Settings
+<div class="@RarityStyle.RowClass(Tier)"
+     style="@(RarityStyle.RowStyle(Tier) + (GlobalPercent is { } share ? FormattableString.Invariant($"--sad-percent: {share:0.#}%") : null))">
+    <div class="achievement-row @(Unlocked ? "is-unlocked" : "is-locked") @(IsNew ? "is-new" : string.Empty)">
+        @if (Icon is null)
+        {
+            <span class="achievement-row__icon achievement-row__icon--none" aria-hidden="true"></span>
+        }
+        else
+        {
+            <img class="achievement-row__icon" src="@Icon" alt="" loading="lazy" />
+        }
+        <div class="achievement-row__body">
+            <div class="achievement-row__title">
+                @Title
+                @if (IsNew)
+                {
+                    <span class="badge text-bg-primary">New</span>
+                }
+            </div>
+            <div class="achievement-row__description">@DescriptionText</div>
+            @* On its own line below, so that every description starts at the same place. *@
+            @if (GameName is not null)
+            {
+                <div class="achievement-row__description"><a href="@GameHref">@GameName</a></div>
+            }
+        </div>
+        @* A column of its own, kept when there is no percentage, so that the dates stay aligned. *@
+        <div class="achievement-row__percent" title="@GlobalText">
+            @(GlobalPercent is { } percent ? FormattableString.Invariant($"{percent:0.0}%") : null)
+        </div>
+        <div class="achievement-row__meta">
+            <span class="achievement-row__state">@(Unlocked ? "Unlocked" : "Locked")</span>
+            @if (UnlockedAtText is not null)
+            {
+                <span>@UnlockedAtText</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The rarity tier that colours the row; null when unknown.</summary>
+    [Parameter]
+    public RarityTier? Tier { get; set; }
+
+    /// <summary>The game, where a list spans several; null leaves it out.</summary>
+    [Parameter]
+    public string? GameName { get; set; }
+
+    [Parameter]
+    public string? GameHref { get; set; }
+
+    /// <summary>Steam's internal name. Shown when there is no display name.</summary>
+    [Parameter, EditorRequired]
+    public string ApiName { get; set; } = string.Empty;
+
+    /// <summary>Display name from the schema; null when Steam did not return one.</summary>
+    [Parameter]
+    public string? DisplayName { get; set; }
+
+    /// <summary>Description from the schema; hidden while the achievement is hidden and locked (SPEC D15).</summary>
+    [Parameter]
+    public string? Description { get; set; }
+
+    /// <summary>Hidden achievement (SPEC D15). A hidden, locked achievement shows no name or text.</summary>
+    [Parameter]
+    public bool Hidden { get; set; }
+
+    /// <summary>Whether the owner has unlocked it.</summary>
+    [Parameter, EditorRequired]
+    public bool Unlocked { get; set; }
+
+    /// <summary>Unlock time (UTC); null when locked or unknown.</summary>
+    [Parameter]
+    public DateTime? UnlockedAt { get; set; }
+
+    /// <summary>Icon of an unlocked achievement (Steam CDN URL).</summary>
+    [Parameter]
+    public string? IconUrl { get; set; }
+
+    /// <summary>Greyed icon of a locked achievement (Steam CDN URL). Falls back to <see cref="IconUrl"/>.</summary>
+    [Parameter]
+    public string? IconGrayUrl { get; set; }
+
+    /// <summary>Global unlock percentage (0 to 100) when known; null hides it.</summary>
+    [Parameter]
+    public double? GlobalPercent { get; set; }
+
+    /// <summary>Added since the game was last at 100%; highlighted with a "New" badge.</summary>
+    [Parameter]
+    public bool IsNew { get; set; }
+
+    private string Title => AchievementText.Title(Hidden, Unlocked, DisplayName, ApiName);
+
+    private string DescriptionText => AchievementText.Description(Hidden, Unlocked, Description);
+
+    private string? Icon => GameImage.IconUrl(Unlocked ? IconUrl : IconGrayUrl ?? IconUrl);
+
+    private string? UnlockedAtText => LocalTime.ShowOrNull(UnlockedAt);
+
+    private string? GlobalText => AchievementText.GlobalPercentText(GlobalPercent);
+}
