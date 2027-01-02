@@ -51,7 +51,7 @@ Success for v1: the owner runs the app locally, sees their data, gets a notifica
 | D13 | Test-first on Core logic, xUnit v3, fake HTTP only | Owner requirement. |
 | D14 | Autonomous GitHub workflow with hard stops | Owner requirement. |
 | D15 | Hidden achievements show "Hidden" until unlocked | The official API does not return their description text (R1, settled in Milestone 1). |
-| D16 | All games from `GetOwnedGames` with `include_played_free_games` are shown | Owner chose simplicity; can filter later. |
+| D16 | All games from `GetOwnedGames` with `include_played_free_games` are shown, plus the games added by the special rules of 5.2 | Owner chose simplicity; can filter later. Steam leaves some games out of the list. |
 | D17 | No-achievement games are excluded from achievement views but kept in a separate list | Owner requirement. |
 
 ## 5. Requirements
@@ -75,6 +75,9 @@ Success for v1: the owner runs the app locally, sees their data, gets a notifica
 ### 5.2 Steam data
 
 - `GetOwnedGames` with `include_played_free_games=true` and `include_appinfo=true`: one call, lists all games. It also gives total playtime (`playtime_forever`) and two-week playtime (`playtime_2weeks`, left out when zero). Whether `playtime_2weeks` is sent when the API key belongs to another account than the SteamID is not verified; the log says how many games had it.
+- Special rules add games that Steam leaves out of `GetOwnedGames` although `GetPlayerAchievements` answers for them. Current rules:
+  - Half-Life 2 (220) in the list adds Half-Life 2: Episode One (380) and Half-Life 2: Episode Two (420).
+- Each special rule is one class behind `IOwnedGamesRule` (Core, `OwnedGames/`) and one line in `OwnedGamesRuleRegistration` (Infrastructure); removing the line turns it off. The refresh engine knows no particular rule. Rules see only Steam's own list. A game is never added twice and Steam's own entry wins. An added game has no playtime or last-played date and is otherwise treated like any listed game in every refresh, so after its first fetch a soft refresh skips it (unchanged playtime) and the hard refresh covers it. See 5.4 for a refused one.
 - `GetPlayerAchievements` per game: all achievements as they exist now (API name, unlocked flag, unlock time, name and description if returned). This is the only call detection needs.
 - `GetSchemaForGame` (names, descriptions, icons) and `GetGlobalAchievementPercentagesForApp` (rarity) are cached and loaded lazily: schema refetched when a game's achievement count changes; global percentages cached 7 days and loaded when needed (not needed for detection).
 - Achievement icons: the schema's addresses under `/steamcommunity/public/images/apps/` have no icons for newer games, so they are shown from `https://shared.akamai.steamstatic.com/community_assets/images/apps/` (rewritten when displayed; stored values are unchanged).
@@ -117,6 +120,7 @@ Rules:
   - If that fails in any other way, the refusal cannot be explained: the refresh fails, with a "refresh failed" notification and nothing saved.
   - If it succeeds, only that game is "unknown". The check is repeated after the 2nd, 4th, 8th and so on refused game, and once more before saving if a game was refused since the last check.
   - If games were refused and no game's achievements could be read, abort anyway: the refusal is then not about single games.
+- A game added by a special rule (5.2) whose fetch answers 403 and that has never been saved is left out quietly by a bulk refresh: it is not checked, failed or unknown, and the owned games are not asked for again because of it. Once saved, it follows the rules above.
 - Sanity check: if a hard refresh finds fewer than a configurable share (default 50%) of the previously known games (the games stored for the profile; games new in the list do not count), treat it as suspect and abort without saving, with a "refresh failed" notification.
 - Concurrency, delay, retry count, backoff base and the sanity threshold are configurable on the settings page.
 
@@ -180,7 +184,7 @@ Rules:
 
 - Serilog (or built-in logging with a file provider): rolling daily file in the data root, outside the repo and git-ignored, 14 days retention, plus the console in development runs (the exe has none).
 - The `key` query parameter is redacted everywhere (HttpClient logging, exception messages). A unit test proves that logged request URLs and thrown exception messages never contain the key.
-- Each read of the owned games by a refresh logs three counts: the games, those with a last-played date, and those with two-week playtime.
+- Each read of the owned games by a refresh logs three counts of what Steam listed (without games added by a special rule): the games, those with a last-played date, and those with two-week playtime.
 - Levels: Information by default, Warning for failed games, Error for aborted refreshes. No logging of notification text or response bodies beyond error status codes.
 
 ## 6. Tech stack and architecture

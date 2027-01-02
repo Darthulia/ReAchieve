@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ReAchieve.Core.Detection;
 using ReAchieve.Core.Domain;
 using ReAchieve.Core.Notifications;
+using ReAchieve.Core.OwnedGames;
 using ReAchieve.Core.Refresh;
 using ReAchieve.Core.Settings;
 using ReAchieve.Core.Steam;
@@ -374,11 +375,13 @@ public sealed partial class RefreshServiceTests : IDisposable
     public async Task AProfileIdThatIsNotASteamIdIsRejected() =>
         await Assert.ThrowsAsync<ArgumentException>(() => Service().RunHardAsync("someone", Ct));
 
-    private RefreshService Service(IGameStore? games = null, ISteamApiClient? client = null)
+    private RefreshService Service(
+        IGameStore? games = null, ISteamApiClient? client = null, IOwnedGamesRule[]? rules = null)
     {
         games ??= _games;
         return new RefreshService(
             () => client ?? _steam,
+            new OwnedGamesRules(rules ?? []),
             games,
             new GameDetectionService(games, _clock),
             _settings,
