@@ -48,9 +48,9 @@ public sealed partial class RefreshService
 
             // Read first (#114): what Steam answers for a game it no longer lists is not trusted (D6). A refused or
             // private list throws here, and so does any other failure to read it.
-            var owned = await client.GetOwnedGamesAsync(profileId, cancellationToken);
-            ReportOwnedGames(owned);
-            if (!owned.Any(g => g.AppId == appId))
+            var listed = await client.GetOwnedGamesAsync(profileId, cancellationToken);
+            ReportOwnedGames(listed);
+            if (!ownedGamesRules.Apply(listed).Any(g => g.AppId == appId))
             {
                 tally.AddFetched(game, new AchievementsResult.Failed(UnlistedReason));
                 diagnostics.GameFailed(appId, UnlistedReason);

@@ -21,6 +21,7 @@ public static class RefreshServiceCollectionExtensions
 
         // The typed client is transient; each run asks for a new one, so handlers are rotated as usual.
         services.AddSingleton<Func<ISteamApiClient>>(sp => sp.GetRequiredService<ISteamApiClient>);
+        services.AddOwnedGamesRules();
         services.AddSingleton<IRefreshService, RefreshService>();
         services.AddSingleton<RetryList>();
         services.AddSingleton<DailyRefreshPolicy>();

@@ -3,6 +3,7 @@ using System.Numerics;
 using ReAchieve.Core.Detection;
 using ReAchieve.Core.Domain;
 using ReAchieve.Core.Notifications;
+using ReAchieve.Core.OwnedGames;
 using ReAchieve.Core.Profiles;
 using ReAchieve.Core.Steam;
 using ReAchieve.Core.Stores;
@@ -33,6 +34,7 @@ namespace ReAchieve.Core.Refresh;
 /// </summary>
 public sealed partial class RefreshService(
     Func<ISteamApiClient> steamClient,
+    OwnedGamesRules ownedGamesRules,
     IGameStore games,
     GameDetectionService detection,
     ISettingsStore settingsStore,
@@ -98,10 +100,11 @@ public sealed partial class RefreshService(
             logId = await refreshLog.StartAsync(profileId, mode, cancellationToken);
 
             var client = steamClient();
-            var owned = (await client.GetOwnedGamesAsync(profileId, cancellationToken))
+            var listed = (await client.GetOwnedGamesAsync(profileId, cancellationToken))
                 .DistinctBy(g => g.AppId)
                 .ToList();
-            ReportOwnedGames(owned);
+            ReportOwnedGames(listed);
+            var owned = ownedGamesRules.Apply(listed);
 
             var known = await games.ListAppIdsAsync(profileId, cancellationToken);
             var found = known.Intersect(owned.Select(g => g.AppId)).Count();
@@ -117,7 +120,7 @@ public sealed partial class RefreshService(
                     "The list of owned games failed the sanity check.");
             }
 
-            var selected = owned;
+            var selected = owned.ToList();
             if (mode == RefreshMode.Soft)
             {
                 // An incomplete game is fetched only when its playtime changed since its last fetch, or that is unknown.
@@ -135,7 +138,13 @@ public sealed partial class RefreshService(
 
             run.SetTotal(selected.Count);
             var fetched = await FetchAsync(
-                client, profileId, selected, settings.Concurrency, run, tally, cancellationToken);
+                client, profileId, selected, known, settings.Concurrency, run, tally, cancellationToken);
+            if (fetched.Count < selected.Count)
+            {
+                // Games left out quietly are no part of the run from here on.
+                selected = [.. fetched.Select(f => f.Game)];
+                run.SetTotal(selected.Count);
+            }
 
             // The owned list may work while every game's achievements are refused: then it is not one game's problem.
             var refused = fetched.Find(f => f.Result is AchievementsResult.AuthorizationFailed)?.Game;
@@ -232,11 +241,12 @@ public sealed partial class RefreshService(
     }
 
     // Fetches every game and saves nothing. Throws, cancelling the rest, when a refusal turns out not to be about one
-    // game.
+    // game. A game left out quietly is not in the result.
     private async Task<List<Fetched>> FetchAsync(
         ISteamApiClient client,
         string profileId,
         List<OwnedGame> owned,
+        IReadOnlyCollection<int> known,
         int concurrency,
         RefreshRun run,
         Tally tally,
@@ -257,6 +267,13 @@ public sealed partial class RefreshService(
 
             var perGameRefreshes = coordinator.PerGameRefreshCount(profileId, game.AppId);
             var result = await FetchGameAsync(client, profileId, game.AppId, token);
+            if (game.AddedByRule
+                && result is AchievementsResult.AuthorizationFailed { StatusCode: 403 }
+                && !known.Contains(game.AppId))
+            {
+                // Only a rule says the player has this game, and Steam does not agree (SPEC 5.4).
+                return;
+            }
 
             fetched.Enqueue(new Fetched(game, result, perGameRefreshes));
             tally.AddFetched(new FailedGame(game.AppId, name), result);
